@@ -96,17 +96,24 @@ export function create(question, ctx) {
 
   function startDrag(e, id) {
     if (locked || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    // Un relâchement perdu (pad tactile, geste système) laisse le glisser-déposer précédent ouvert :
+    // on le termine ici, sinon son fantôme reste à l'écran et son élément reste à moitié transparent.
+    cancelDrag();
     const el = tokens.get(id);
     const rect = el.getBoundingClientRect();
     drag = { id, el, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, dx: e.clientX - rect.left, dy: e.clientY - rect.top, ghost: null, over: null };
     el.setPointerCapture?.(e.pointerId);
-    el.addEventListener('pointermove', onMove);
-    el.addEventListener('pointerup', onUp);
-    el.addEventListener('pointercancel', cancelDrag);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', cancelDrag);
   }
 
   function onMove(e) {
     if (!drag || e.pointerId !== drag.pointerId) return;
+    if (e.pointerType === 'mouse' && e.buttons === 0) {
+      cancelDrag();
+      return;
+    }
     if (!drag.ghost) {
       if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < DRAG_THRESHOLD) return;
       const rect = drag.el.getBoundingClientRect();
@@ -144,9 +151,9 @@ export function create(question, ctx) {
   function cancelDrag() {
     if (!drag) return;
     const { el, ghost, over } = drag;
-    el.removeEventListener('pointermove', onMove);
-    el.removeEventListener('pointerup', onUp);
-    el.removeEventListener('pointercancel', cancelDrag);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', cancelDrag);
     el.classList.remove('is-dragging');
     over?.classList.remove('is-over');
     ghost?.remove();
